@@ -1,7 +1,11 @@
+import { Resend } from 'resend';
 import { prisma } from './db';
+
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 // Admin address that receives delivery-failure alerts.
 const ADMIN_ALERT_EMAIL = 'Jake@bsbwinc.com';
+const FROM_ADDRESS = 'BSBW Inc <noreply@bsbwinc.com>';
 
 export type EmailMeta = {
   /** e.g. 'application-approved', 'io-documents', 'verification-code' */
@@ -34,59 +38,23 @@ export async function sendNotificationEmail(params: {
     return { success: allSent, results };
   }
 
-  const appUrl = process.env.NEXTAUTH_URL || '';
-  let senderDomain = 'mail.abacusai.app';
   try {
-    senderDomain = new URL(appUrl).hostname;
-  } catch {}
-
-  try {
-    const response = await fetch('https://apps.abacus.ai/api/sendNotificationEmail', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        deployment_token: process.env.ABACUSAI_API_KEY,
-        app_id: process.env.WEB_APP_ID,
-        notification_id: params.notificationId,
-        subject: params.subject,
-        body: params.body,
-        is_html: true,
-        recipient_email: params.recipientEmail,
-        reply_to: params.replyTo,
-        sender_email: `noreply@${senderDomain}`,
-        sender_alias: 'BSBW Inc',
-      }),
+    const { data, error } = await resend.emails.send({
+      from: FROM_ADDRESS,
+      to: params.recipientEmail,
+      subject: params.subject,
+      html: params.body,
+      replyTo: params.replyTo,
     });
 
-    const result = await response.json();
-    console.log('Email API response:', response.status, JSON.stringify(result));
-
-    // Notification disabled by user preference — not a failure, just skip.
-    if (result?.notification_disabled || result?.result?.notification_disabled) {
-      console.log('Notification disabled, skipping email');
-      return { success: true, disabled: true };
+    if (error) {
+      console.error('Email API error (not sent):', JSON.stringify(error));
+      const throttled = error.name === 'rate_limit_exceeded';
+      await recordEmailFailure(params, error.message || 'Email was not sent', throttled);
+      return { success: false, throttled, message: error.message || 'Email was not sent', raw: error };
     }
 
-    // The email API returns a nested shape on the actual send:
-    //   { success: true, result: { success: true,  message: 'Email sent successfully' } }              -> sent
-    //   { success: true, result: { success: false, throttled: true, message: 'Insufficient compute...' } } -> NOT sent
-    // The OUTER success only means the request was accepted, so we must inspect the inner result.
-    const inner = result?.result;
-    const message: string = inner?.message ?? result?.message ?? '';
-    const throttled: boolean =
-      inner?.throttled === true ||
-      result?.throttled === true ||
-      /compute points|throttl|insufficient/i.test(message);
-    const actuallySent =
-      result?.success === true && (inner == null || inner?.success === true);
-
-    if (!actuallySent) {
-      console.error('Email API error (not sent):', JSON.stringify(result));
-      await recordEmailFailure(params, message || 'Email was not sent', throttled);
-      return { success: false, throttled, message: message || 'Email was not sent', raw: result };
-    }
-
-    return { success: true, message, raw: result };
+    return { success: true, message: data?.id, raw: data };
   } catch (error: any) {
     console.error('Email send error:', error?.message ?? error);
     await recordEmailFailure(params, error?.message ?? 'Unknown error', false);
