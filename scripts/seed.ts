@@ -1,8 +1,32 @@
 import { PrismaClient } from '@prisma/client'
+import bcrypt from 'bcryptjs'
 
 const prisma = new PrismaClient()
 
 async function main() {
+  if (process.env.SEED_PORTAL_ACCOUNTS_ONLY === 'true') {
+    const accounts = [
+      { email: process.env.PORTAL_TEST_EMAIL, password: process.env.PORTAL_TEST_PASSWORD, name: 'Portal Test Account' },
+      { email: process.env.PORTAL_OWNER_EMAIL, password: process.env.ADMIN_PASSWORD, name: 'Kaab Bhinder' },
+    ]
+    for (const account of accounts) {
+      if (!account.email || !account.password) throw new Error('Portal account seed configuration missing')
+      await prisma.vendor_profile.upsert({
+        where: { email: account.email },
+        update: {},
+        create: {
+          company_name: 'BSBW Inc', contact_name: account.name, email: account.email,
+          phone: '', role: 'admin', password_hash: await bcrypt.hash(account.password, 12),
+        },
+      })
+      await prisma.vendor_profile.updateMany({
+        where: { email: account.email, password_hash: null },
+        data: { role: 'admin', password_hash: await bcrypt.hash(account.password, 12) },
+      })
+    }
+    console.log('Portal access accounts prepared; campaign records unchanged.')
+    return
+  }
   // Update Auto Insurance RTB payout_display
   await prisma.campaign.upsert({
     where: { name: 'Auto Insurance RTB' },

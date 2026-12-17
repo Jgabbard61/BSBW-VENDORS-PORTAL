@@ -14,6 +14,13 @@ import { sendNotificationEmail, emailTemplate } from '@/lib/email'
  * Body: { vendor_id: string, io_id: string }
  */
 export async function POST(request: NextRequest) {
+  const expectedKey = process.env.QA_BACKEND_API_KEY
+  if (!expectedKey) {
+    return NextResponse.json({ success: false, error: 'Backend authentication is not configured' }, { status: 503 })
+  }
+  if (request.headers.get('x-api-key') !== expectedKey) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
+  }
   try {
     const body = await request.json()
     const { vendor_id, io_id } = body ?? {}
@@ -30,6 +37,10 @@ export async function POST(request: NextRequest) {
     const io = await prisma.insertion_order.findUnique({ where: { id: io_id.trim() } })
     if (!io) {
       return NextResponse.json({ success: false, error: 'IO not found' }, { status: 404 })
+    }
+
+    if (io.vendor_id !== vendor.id) {
+      return NextResponse.json({ success: false, error: 'IO does not belong to this vendor' }, { status: 400 })
     }
 
     let campaignNames: string[] = []

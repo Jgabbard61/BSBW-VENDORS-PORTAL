@@ -453,6 +453,8 @@ model buyer_invoice_call_exclusion {
   campaign      String?
   amount        Decimal? @db.Decimal(10, 2)
   reason        String?
+  // When set, the call is NOT excluded; it is billed at this amount instead (manual adjustment).
+  override_amount Decimal? @db.Decimal(10, 2)
   created_at    DateTime @default(now())
 
   @@unique([td_call_id, period_start, period_end])
@@ -806,4 +808,63 @@ model email_failure_log {
 
   @@index([resolved])
   @@index([created_at])
+}
+
+// Trestle enrichment tags pushed by a Moja Call Flow HTTP Request node (POST
+// /webhooks/moja/trestle). Moja's "On converted" webhook can't expose Call Flow
+// tags, so they arrive separately and are keyed by Moja's call id
+// (= call.trackdrive_call_id for Moja calls). A row may exist BEFORE the call row
+// (enrichment usually fires mid-call); call_id is linked once the call is processed.
+// Empty values never overwrite non-empty ones.
+model moja_trestle_enrichment {
+  id                     String    @id @default(uuid())
+  moja_call_id           String    @unique
+  call_id                String?
+  trestle_name           String?
+  trestle_street_address String?
+  trestle_city           String?
+  trestle_state          String?
+  delivery_count         Int       @default(1)
+  // Set once when a late enrichment (call already analyzed) re-ran ONLY the identity
+  // check — atomic claim so duplicate deliveries can never re-check/alert twice.
+  identity_rechecked_at  DateTime?
+  created_at             DateTime  @default(now())
+  updated_at             DateTime  @updatedAt
+
+  @@index([call_id])
+}
+
+// One row per (call, alert kind) for caller-identity Telegram notifications. The
+// unique key is the idempotency guard: whichever path (pipeline, job retry, late
+// Trestle enrichment, second host) inserts first is the only one allowed to send.
+// alert_kind: 'critical' (name mismatch / address mismatch) | 'info' (verbose-mode
+// FYI). status: 'sending' (claimed, in flight) | 'sent'. A failed send deletes its
+// row so a later retry can deliver it.
+model identity_alert_ledger {
+  id                 String    @id @default(uuid())
+  call_id            String
+  trackdrive_call_id String?
+  alert_kind         String
+  outcome            String
+  status             String    @default("sending")
+  created_at         DateTime  @default(now())
+  sent_at            DateTime?
+
+  @@unique([call_id, alert_kind])
+}
+
+// Editable master boilerplate for IO/LPA documents (admin-dashboard's Document
+// Templates page). Per-deal dynamic data (campaign specs, vendor name, the LPA's
+// jurisdiction/entity clause) is always generated fresh at render time and never
+// lives here — only the shared legal body (IO sections 2-12; the LPA's WHEREAS
+// clauses through EXECUTION). Rendered live for any IO/LPA not yet
+// vendor_signed_at; frozen (the stored terms/agreement_text column is used as-is)
+// once a vendor has actually signed, so a later template edit can never change a
+// document someone already signed. key: 'io_terms' | 'lpa_terms'.
+model document_template {
+  id         String   @id @default(uuid())
+  key        String   @unique
+  content    String
+  updated_at DateTime @updatedAt
+  updated_by String?
 }
