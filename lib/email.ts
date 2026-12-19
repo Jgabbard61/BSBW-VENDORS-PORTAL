@@ -1,7 +1,14 @@
 import { Resend } from 'resend';
 import { prisma } from './db';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+// Lazy: the Resend SDK throws at construction time if the key is missing, which
+// would crash this module just from being imported (e.g. during Next.js's build-time
+// page-data collection) if RESEND_API_KEY isn't set yet.
+let resendClient: Resend | null = null;
+function getResend(): Resend {
+  if (!resendClient) resendClient = new Resend(process.env.RESEND_API_KEY);
+  return resendClient;
+}
 
 // Admin address that receives delivery-failure alerts.
 const ADMIN_ALERT_EMAIL = 'Jake@bsbwinc.com';
@@ -39,7 +46,7 @@ export async function sendNotificationEmail(params: {
   }
 
   try {
-    const { data, error } = await resend.emails.send({
+    const { data, error } = await getResend().emails.send({
       from: FROM_ADDRESS,
       to: params.recipientEmail,
       subject: params.subject,
