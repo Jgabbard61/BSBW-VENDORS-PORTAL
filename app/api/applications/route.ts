@@ -5,7 +5,7 @@ import { prisma } from '@/lib/db'
 import { sendNotificationEmail, emailTemplate } from '@/lib/email'
 import crypto from 'crypto'
 
-const BACKEND_URL = 'https://bsbwqa.abacusai.app'
+const BACKEND_URL = process.env.QA_BACKEND_URL || ''
 
 function generateToken(): string {
   return crypto.randomBytes(8).toString('hex')
