@@ -4,6 +4,9 @@ const path = require('path');
 const nextConfig = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  // puppeteer-core/@sparticuz/chromium ship a native Chromium binary - keep
+  // them out of the server bundle so Next.js doesn't try to webpack-process it.
+  serverExternalPackages: ['puppeteer-core', '@sparticuz/chromium'],
   eslint: {
     ignoreDuringBuilds: true,
   },
