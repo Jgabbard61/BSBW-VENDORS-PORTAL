@@ -3,7 +3,9 @@
  * rendered to PDF by the HTML2PDF API. Both templates share the same header/footer style.
  */
 
-const LOGO_URL = 'https://cdn.abacus.ai/images/72bde599-aaeb-47a2-9634-5b3eb5e84267.png'
+// HTML2PDF fetches this image over the internet, so it needs an absolute URL -
+// a relative path wouldn't resolve on their servers.
+const LOGO_URL = `${process.env.NEXT_PUBLIC_APP_URL || 'https://bsbw-vendors-portal.vercel.app'}/bsbw-logo.png`
 
 function signatureBlock(params: {
   vendorName: string

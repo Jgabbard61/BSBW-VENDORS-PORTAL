@@ -20,7 +20,7 @@ export function PortalHeader() {
         <Link href="/" className="flex items-center gap-3">
           <div className="relative h-10 w-28">
             <Image
-              src="https://cdn.abacus.ai/images/72bde599-aaeb-47a2-9634-5b3eb5e84267.png"
+              src="/bsbw-logo.png"
               alt="BSBW Inc Logo"
               fill
               className="object-contain"
