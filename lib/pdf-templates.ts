@@ -1,9 +1,9 @@
 /**
  * Generates branded HTML for signed documents (IO and Lead Purchase Agreement) to be
- * rendered to PDF by the HTML2PDF API. Both templates share the same header/footer style.
+ * rendered to PDF via generatePdfFromHtml. Both templates share the same header/footer style.
  */
 
-// HTML2PDF fetches this image over the internet, so it needs an absolute URL -
+// The PDF renderer fetches this image over the internet, so it needs an absolute URL -
 // a relative path wouldn't resolve on their servers.
 const LOGO_URL = `${process.env.NEXT_PUBLIC_APP_URL || 'https://bsbw-vendors-portal.vercel.app'}/bsbw-logo.png`
 
