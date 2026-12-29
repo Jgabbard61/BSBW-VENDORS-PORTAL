@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { sendNotificationEmail, emailTemplate } from '@/lib/email'
+import { getAppUrl } from '@/lib/app-url'
 import crypto from 'crypto'
 
 const BACKEND_URL = process.env.QA_BACKEND_URL || ''
@@ -111,7 +112,7 @@ export async function POST(request: NextRequest) {
       applications.push({ ...(app ?? {}), campaign_name: campaign?.name ?? '' })
     }
 
-    const appUrl = process.env.NEXTAUTH_URL ?? ''
+    const appUrl = getAppUrl()
     const campaignNames = (campaigns ?? []).map((c: any) => c?.name ?? '').join(', ')
     // Truncate for email subject (long subjects can cause email delivery failures)
     const campaignCount = campaigns?.length ?? 0

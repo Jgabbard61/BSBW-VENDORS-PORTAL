@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { sendNotificationEmail, emailTemplate } from '@/lib/email'
+import { getAppUrl } from '@/lib/app-url'
 
 const BACKEND_URL = process.env.QA_BACKEND_URL || ''
 
@@ -149,7 +150,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Build agreement URL - prefer the portal's own agreement page
-    const appUrl = process.env.NEXTAUTH_URL ?? ''
+    const appUrl = getAppUrl()
     const portalAgreementUrl = agreementSignToken ? `${appUrl}/agreement/sign/${agreementSignToken}` : ''
 
     return NextResponse.json({

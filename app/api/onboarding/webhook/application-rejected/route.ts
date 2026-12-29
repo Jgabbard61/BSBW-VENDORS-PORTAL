@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { sendNotificationEmail, emailTemplate } from '@/lib/email'
+import { requireBackendApiKey } from '@/lib/webhook-auth'
 
 /**
  * POST /api/onboarding/webhook/application-rejected
@@ -12,6 +13,8 @@ import { sendNotificationEmail, emailTemplate } from '@/lib/email'
  * This sends the vendor a rejection email with the reason.
  */
 export async function POST(request: NextRequest) {
+  const authError = requireBackendApiKey(request)
+  if (authError) return authError
   try {
     const body = await request.json()
     const { vendor_id, reason } = body ?? {}

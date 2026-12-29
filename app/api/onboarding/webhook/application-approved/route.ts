@@ -3,6 +3,8 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { sendNotificationEmail, emailTemplate } from '@/lib/email'
+import { requireBackendApiKey } from '@/lib/webhook-auth'
+import { getAppUrl } from '@/lib/app-url'
 
 /**
  * POST /api/onboarding/webhook/application-approved
@@ -12,6 +14,8 @@ import { sendNotificationEmail, emailTemplate } from '@/lib/email'
  * This sends the vendor an approval email with the IO signing link.
  */
 export async function POST(request: NextRequest) {
+  const authError = requireBackendApiKey(request)
+  if (authError) return authError
   try {
     const body = await request.json()
     const { vendor_id } = body ?? {}
@@ -51,7 +55,7 @@ export async function POST(request: NextRequest) {
       orderBy: { created_at: 'desc' },
     })
 
-    const appUrl = process.env.NEXTAUTH_URL ?? ''
+    const appUrl = getAppUrl()
 
     // Build campaign rows with RTB logic
     const campaignRows = (approvedApps ?? []).map((a: any) => {

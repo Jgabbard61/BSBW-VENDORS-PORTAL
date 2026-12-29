@@ -3,6 +3,8 @@ export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { sendNotificationEmail, emailTemplate } from '@/lib/email'
+import { requireBackendApiKey } from '@/lib/webhook-auth'
+import { getAppUrl } from '@/lib/app-url'
 
 /**
  * POST /api/onboarding/webhook/campaign-added
@@ -14,13 +16,8 @@ import { sendNotificationEmail, emailTemplate } from '@/lib/email'
  * Body: { vendor_id: string, io_id: string }
  */
 export async function POST(request: NextRequest) {
-  const expectedKey = process.env.QA_BACKEND_API_KEY
-  if (!expectedKey) {
-    return NextResponse.json({ success: false, error: 'Backend authentication is not configured' }, { status: 503 })
-  }
-  if (request.headers.get('x-api-key') !== expectedKey) {
-    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
-  }
+  const authError = requireBackendApiKey(request)
+  if (authError) return authError
   try {
     const body = await request.json()
     const { vendor_id, io_id } = body ?? {}
@@ -56,7 +53,7 @@ export async function POST(request: NextRequest) {
       if (c?.name) campaignNames = [c.name]
     }
 
-    const appUrl = process.env.NEXTAUTH_URL ?? ''
+    const appUrl = getAppUrl()
     const campaignRows = campaignNames.map((name) => `<p style="margin: 4px 0; color: #374151;">• ${name}</p>`).join('')
 
     const content = `

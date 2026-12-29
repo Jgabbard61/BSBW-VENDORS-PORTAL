@@ -8,6 +8,8 @@ import { sendNotificationEmail, emailTemplate } from '@/lib/email'
 import { generatePdfFromHtml } from '@/lib/generate-pdf'
 import { generateIOHtml, generateAgreementHtml } from '@/lib/pdf-templates'
 import { uploadBuffer, getPublicUrl } from '@/lib/s3'
+import { requireBackendApiKey } from '@/lib/webhook-auth'
+import { getAppUrl } from '@/lib/app-url'
 
 /**
  * POST /api/onboarding/webhook/io-countersigned
@@ -20,6 +22,8 @@ import { uploadBuffer, getPublicUrl } from '@/lib/s3'
  * 4. Sends the vendor a second email with download links for both signed documents.
  */
 export async function POST(request: NextRequest) {
+  const authError = requireBackendApiKey(request)
+  if (authError) return authError
   try {
     const body = await request.json()
     const { io_id } = body ?? {}
@@ -175,7 +179,7 @@ export async function POST(request: NextRequest) {
           data: { password_hash: passwordHash, portal_invited_at: new Date() },
         })
         if (claim.count === 1) {
-          const portalUrl = `${process.env.NEXTAUTH_URL ?? ''}/login`
+          const portalUrl = `${getAppUrl()}/login`
           const inviteContent = `
             <p style="color: #374151;">Hi ${displayContactName || displayCompanyName},</p>
             <p style="color: #374151;">You now have access to the BSBW Inc vendor portal, where you can see all your calls, their payout status, and your billing history any time.</p>
@@ -278,7 +282,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Build download URLs
-      const appUrl = process.env.NEXTAUTH_URL ?? ''
+      const appUrl = getAppUrl()
       const ioDownloadUrl = `${appUrl}/api/documents/download?io_id=${encodeURIComponent(io_id.trim())}&type=io&token=${encodeURIComponent(io?.sign_token ?? '')}`
       const agreementDownloadUrl = agreement
         ? `${appUrl}/api/documents/download?io_id=${encodeURIComponent(io_id.trim())}&type=agreement&token=${encodeURIComponent(io?.sign_token ?? '')}`
