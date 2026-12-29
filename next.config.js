@@ -6,7 +6,16 @@ const nextConfig = {
   productionBrowserSourceMaps: false,
   // puppeteer-core/@sparticuz/chromium ship a native Chromium binary - keep
   // them out of the server bundle so Next.js doesn't try to webpack-process it.
-  serverExternalPackages: ['puppeteer-core', '@sparticuz/chromium'],
+  // Next 14 reads this under `experimental` (top-level serverExternalPackages is Next 15+).
+  // outputFileTracingIncludes forces the brotli-packed Chromium binary in bin/ to actually
+  // ship with the deployed function - without it, Vercel's file tracing never finds it since
+  // @sparticuz/chromium resolves that path with its own runtime logic, not a static import.
+  experimental: {
+    serverComponentsExternalPackages: ['puppeteer-core', '@sparticuz/chromium'],
+    outputFileTracingIncludes: {
+      '/api/**/*': ['./node_modules/@sparticuz/chromium/bin/**/*'],
+    },
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },
